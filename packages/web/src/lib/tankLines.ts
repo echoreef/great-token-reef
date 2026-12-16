@@ -1,11 +1,11 @@
 import { catchesEarned, milestoneAt } from '@gtr/shared';
-import type { ReefSessionRow } from './api';
+import type { ReefAgent, ReefSessionRow } from './api';
 
 // Fishing lines in the tank (spec §2): one per top-level session active in the last 24h.
 
 export interface LineSpec {
   sessionId: string;
-  agent: 'claude' | 'codex';
+  agent: ReefAgent;
   label: string;
   project: string;
   tokens: number;
@@ -69,5 +69,5 @@ export function catchJerks(prev: Map<string, number>, next: Map<string, number>)
 export function emptyTankMessage({ waiting, activeLines }: { waiting: number; activeLines: number }): string | null {
   if (waiting > 0) return null;
   if (activeLines > 0) return '🎣 Lines are in the water. A session lands its first fish at 2M tokens.';
-  return '🎣 No fish yet. Start a Claude Code or Codex session, and each one lands a fish at 2M tokens.';
+  return '🎣 No fish yet. Start a Claude Code, Codex or OpenCode session, and each one lands a fish at 2M tokens.';
 }

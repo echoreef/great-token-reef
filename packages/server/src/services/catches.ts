@@ -2,9 +2,9 @@ import { catchesEarned, milestoneAt, rollCatch } from '@gtr/shared';
 import type { Db } from '../store/db.ts';
 import { awardLegendaries } from './legendaryAwards.ts';
 import { emitReefEvent } from './reefEvents.ts';
-import { TOK } from './reefRows.ts';
+import { TOK, rewardEligible } from './reefRows.ts';
 import { checkSetCompletions } from './reefSets.ts';
-import { getReefEpoch, readCodexRewardEpoch } from './reefState.ts';
+import { getReefEpoch, readCodexRewardEpoch, readOpenCodeRewardEpoch } from './reefState.ts';
 
 const WHALE_DEPTH = 128_000_000;
 
@@ -32,9 +32,9 @@ export function awardCatches(db: Db, sessions: Set<string>): number {
   for (const sessionId of sessions) {
     const rows = db.prepare(
       `SELECT ts, project, agent, ${TOK} AS total FROM cc_usage
-       WHERE session_id = ? AND (agent = 'claude' OR ts >= ?) ORDER BY ts, request_id`,
-    ).all(sessionId, readCodexRewardEpoch(db)) as { ts: number; project: string; agent: string; total: number }[];
-    const tag = rows[0]?.agent === 'codex' ? '[codex]' : '[reef]';
+       WHERE session_id = ? AND ${rewardEligible()} ORDER BY ts, request_id`,
+    ).all(sessionId, readCodexRewardEpoch(db), readOpenCodeRewardEpoch(db)) as { ts: number; project: string; agent: string; total: number }[];
+    const tag = rows[0]?.agent === 'codex' ? '[codex]' : rows[0]?.agent === 'opencode' ? '[opencode]' : '[reef]';
     let cum = 0;
     let idx = 0;
     for (const row of rows) {

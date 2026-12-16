@@ -10,9 +10,17 @@ import { connect } from './routes/connect.ts';
 import type { ConnectDeps } from './services/connect.ts';
 import type { ClaudeUsageScanner } from './services/claudeUsageScanner.ts';
 import type { CodexUsageScanner } from './services/codexUsageScanner.ts';
+import type { OpenCodeUsageScanner } from './services/openCodeUsageScanner.ts';
 
 export interface AppEnv {
-  Variables: { db: Db; bus: Bus; reefScanner: ClaudeUsageScanner; codexScanner: CodexUsageScanner; connect: ConnectDeps };
+  Variables: {
+    db: Db;
+    bus: Bus;
+    reefScanner: ClaudeUsageScanner;
+    codexScanner: CodexUsageScanner;
+    openCodeScanner?: OpenCodeUsageScanner;
+    connect: ConnectDeps;
+  };
 }
 
 export interface AppDeps {
@@ -20,6 +28,7 @@ export interface AppDeps {
   bus: Bus;
   reefScanner: ClaudeUsageScanner;
   codexScanner: CodexUsageScanner;
+  openCodeScanner?: OpenCodeUsageScanner;
   connect: ConnectDeps;
 }
 
@@ -31,6 +40,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
     c.set('bus', deps.bus);
     c.set('reefScanner', deps.reefScanner);
     c.set('codexScanner', deps.codexScanner);
+    c.set('openCodeScanner', deps.openCodeScanner);
     c.set('connect', deps.connect);
     await next();
   });

@@ -37,7 +37,7 @@ export function Vitals({ s, agent }: { s: ReefSummary; agent: ReefAgentFilter })
         <SessionCards agent={agent} />
       </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {agent !== 'codex' && <>
+        {(agent === 'all' || agent === 'claude') && <>
           {off5hFresh ? (
             <PercentGaugeCard
               title="Claude · 5-hour limit (official)"
@@ -77,7 +77,7 @@ export function Vitals({ s, agent }: { s: ReefSummary; agent: ReefAgentFilter })
             />
           )}
         </>}
-        {agent !== 'claude' && <CodexQuota limits={s.codexLimits} />}
+        {(agent === 'all' || agent === 'codex') && <CodexQuota limits={s.codexLimits} />}
       <Card title="Burn rate (last hour)">
         <div className="text-xl font-semibold">{compactNumber(s.burn.tokensPerMin)}/min</div>
         <div className="text-xs text-zinc-400">

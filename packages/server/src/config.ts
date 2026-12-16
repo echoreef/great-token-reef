@@ -16,6 +16,9 @@ export const config = {
   codexSessionsDir:
     process.env.GTR_CODEX_SESSIONS_DIR ??
     join(process.env.CODEX_HOME ?? join(home, '.codex'), 'sessions'),
+  opencodeDbPath:
+    process.env.GTR_OPENCODE_DB ??
+    join(process.env.XDG_DATA_HOME ?? join(home, '.local', 'share'), 'opencode', 'opencode.db'),
   dev,
   openBrowser: !dev && process.env.GTR_NO_OPEN !== '1',
   webRoot: fileURLToPath(new URL('../../web', import.meta.url)),

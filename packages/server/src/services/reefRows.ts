@@ -5,6 +5,10 @@ import { speciesName, type ReefCatch } from '@gtr/shared';
 export const TOK = '(input_tokens + output_tokens + cache_read_tokens + cache_w5m_tokens + cache_w1h_tokens)';
 export const WINDOW_5H = 5 * 3600;
 
+/** Matches usage rows eligible for catches, legendaries, and expeditions (Claude always; Codex/OpenCode from their reward epoch). */
+export const rewardEligible = (prefix = ''): string =>
+  `(${prefix}agent = 'claude' OR (${prefix}agent = 'codex' AND ${prefix}ts >= ?) OR (${prefix}agent = 'opencode' AND ${prefix}ts >= ?))`;
+
 // The stored `name` column is a write-time snapshot kept for debugging; the
 // catalog is the source of truth, so display names are DERIVED from the
 // species index at the read boundary. Renaming a morph label is then a pure
@@ -17,8 +21,13 @@ export function deriveName<T extends { species: number; rarity: string; name: st
 /** A cc_catches row as stored: the API's ReefCatch adds the derived agent. */
 export type CatchColumns = Omit<ReefCatch, 'agent'>;
 
-// Codex session IDs are namespaced at ingestion; Claude IDs remain unchanged.
-// Legendaries belong to the shared collection, not to either agent.
+// Non-Claude session IDs are namespaced at ingestion; Claude IDs remain unchanged.
+// Legendaries belong to the shared collection, not to any single agent.
 export function deriveCatch(row: CatchColumns): ReefCatch {
-  return { ...deriveName(row), agent: row.rarity === 'legendary' ? null : row.session_id.startsWith('codex:') ? 'codex' : 'claude' };
+  const agent = row.rarity === 'legendary'
+    ? null
+    : row.session_id.startsWith('codex:') ? 'codex'
+    : row.session_id.startsWith('opencode:') ? 'opencode'
+    : 'claude';
+  return { ...deriveName(row), agent };
 }

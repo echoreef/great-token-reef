@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { api, type ReefAgentFilter } from '../../lib/api';
-import { codexVisible, displayAgent } from '../../lib/reefAgents';
+import { AGENT_LABEL, codexVisible, displayAgent, opencodeVisible, visibleAgentFilters } from '../../lib/reefAgents';
 import { NO_HELD_REWARDS } from '../../lib/tankDecor';
 import { uiEvent } from '../../lib/telemetry';
 import { ReefInventory } from '../../components/ReefInventory';
@@ -36,8 +36,12 @@ export function ReefView() {
     tab?: ReefTab; agent?: ReefAgentFilter; species?: number;
   };
   const codexStatus = useQuery({ queryKey: ['reef', 'codex-status'], queryFn: api.reef.codexStatus, refetchInterval: 60_000 });
-  const codexShown = codexVisible(codexStatus.data);
-  const agent = displayAgent(agentParam, codexShown);
+  const opencodeStatus = useQuery({ queryKey: ['reef', 'opencode-status'], queryFn: api.reef.opencodeStatus, refetchInterval: 60_000 });
+  const visible = {
+    codex: codexVisible(codexStatus.data),
+    opencode: opencodeVisible(opencodeStatus.data),
+  };
+  const agent = displayAgent(agentParam, visible);
   // The tank's running release holds set rewards until their unveil; the Dex and the Inventory hold them too.
   const [heldRewards, setHeldRewards] = useState<ReadonlySet<string>>(NO_HELD_REWARDS);
   const summary = useQuery({ queryKey: ['reef', 'summary', agent], queryFn: () => api.reef.summary(agent), refetchInterval: 60_000 });
@@ -48,18 +52,19 @@ export function ReefView() {
 
   return (
     <div className="mx-auto max-w-6xl p-6">
-      <Header summary={summary.data} codexShown={codexShown} />
+      <Header summary={summary.data} visible={visible} />
       <div className="mt-3 flex flex-wrap items-center gap-2" aria-label="Usage agent">
-        {(codexShown ? ['all', 'claude', 'codex'] as const : ['all', 'claude'] as const).map((value) => (
+        {visibleAgentFilters(visible).map((value) => (
           <button key={value} className={chip(agent === value)} aria-pressed={agent === value}
             onClick={() => { void navigate({ to: '/', search: { tab: tab === 'collection' ? undefined : tab, agent: value }, replace: true }); }}>
-            {value === 'all' ? 'All' : value === 'claude' ? 'Claude' : 'Codex'}
+            {value === 'all' ? 'All' : AGENT_LABEL[value]}
           </button>
         ))}
         <span className="text-xs text-zinc-400">Usage filter · collection shared across agents</span>
       </div>
-      {agent !== 'codex' && <AgentTracking agent="claude" />}
-      {codexShown && agent !== 'claude' && <AgentTracking agent="codex" />}
+      {(agent === 'all' || agent === 'claude') && <AgentTracking agent="claude" />}
+      {visible.codex && (agent === 'all' || agent === 'codex') && <AgentTracking agent="codex" />}
+      {visible.opencode && (agent === 'all' || agent === 'opencode') && <AgentTracking agent="opencode" />}
       <Tank onHeldRewards={setHeldRewards} />
       {summary.isPending ? <Loading /> : summary.data && <Vitals s={summary.data} agent={agent} />}
       <TrendChart agent={agent} />

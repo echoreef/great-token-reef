@@ -168,4 +168,73 @@ export const MIGRATIONS: Migration[] = [
       )`,
     ],
   },
+  {
+    version: 4,
+    name: 'opencode',
+    up: [
+      `CREATE TABLE cc_usage_new (
+        request_id                TEXT PRIMARY KEY,
+        ts                        INTEGER NOT NULL,
+        session_id                TEXT NOT NULL,
+        project                   TEXT NOT NULL,
+        model                     TEXT NOT NULL,
+        input_tokens              INTEGER NOT NULL DEFAULT 0,
+        output_tokens             INTEGER NOT NULL DEFAULT 0,
+        cache_read_tokens         INTEGER NOT NULL DEFAULT 0,
+        cache_w5m_tokens          INTEGER NOT NULL DEFAULT 0,
+        cache_w1h_tokens          INTEGER NOT NULL DEFAULT 0,
+        cost                      REAL NOT NULL DEFAULT 0,
+        agent                     TEXT NOT NULL DEFAULT 'claude' CHECK (agent IN ('claude', 'codex', 'opencode')),
+        cost_known                INTEGER NOT NULL DEFAULT 1,
+        reasoning_output_tokens   INTEGER NOT NULL DEFAULT 0,
+        cache_write_input_tokens  INTEGER NOT NULL DEFAULT 0,
+        reported_cost             REAL
+      )`,
+      `INSERT INTO cc_usage_new (
+        request_id, ts, session_id, project, model, input_tokens, output_tokens,
+        cache_read_tokens, cache_w5m_tokens, cache_w1h_tokens, cost, agent,
+        cost_known, reasoning_output_tokens, cache_write_input_tokens
+      ) SELECT
+        request_id, ts, session_id, project, model, input_tokens, output_tokens,
+        cache_read_tokens, cache_w5m_tokens, cache_w1h_tokens, cost, agent,
+        cost_known, reasoning_output_tokens, cache_write_input_tokens
+      FROM cc_usage`,
+      `DROP TABLE cc_usage`,
+      `ALTER TABLE cc_usage_new RENAME TO cc_usage`,
+      `CREATE INDEX cc_usage_ts ON cc_usage (ts)`,
+      `CREATE INDEX cc_usage_session ON cc_usage (session_id, ts)`,
+      `CREATE INDEX cc_usage_agent_ts ON cc_usage (agent, ts)`,
+      `CREATE TABLE cc_sessions_new (
+        session_id        TEXT PRIMARY KEY,
+        project           TEXT NOT NULL,
+        first_ts          INTEGER NOT NULL,
+        label             TEXT NOT NULL,
+        agent             TEXT NOT NULL DEFAULT 'claude' CHECK (agent IN ('claude', 'codex', 'opencode')),
+        native_id         TEXT,
+        parent_session_id TEXT,
+        model_provider    TEXT,
+        source            TEXT,
+        ai_title          TEXT
+      )`,
+      `INSERT INTO cc_sessions_new (
+        session_id, project, first_ts, label, agent, native_id,
+        parent_session_id, model_provider, source, ai_title
+      ) SELECT
+        session_id, project, first_ts, label, agent, native_id,
+        parent_session_id, model_provider, source, ai_title
+      FROM cc_sessions`,
+      `DROP TABLE cc_sessions`,
+      `ALTER TABLE cc_sessions_new RENAME TO cc_sessions`,
+      `CREATE TABLE opencode_dbs (
+        path              TEXT PRIMARY KEY,
+        last_time_updated INTEGER NOT NULL DEFAULT 0,
+        last_message_id   TEXT NOT NULL DEFAULT '',
+        parser_version    INTEGER NOT NULL DEFAULT 1,
+        sessions_count    INTEGER NOT NULL DEFAULT 0,
+        updated_at        INTEGER NOT NULL DEFAULT (unixepoch()),
+        last_error        TEXT
+      )`,
+      `INSERT OR IGNORE INTO settings (key, value) VALUES ('opencodeRewardEpoch', CAST(unixepoch() AS TEXT))`,
+    ],
+  },
 ];

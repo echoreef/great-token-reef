@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import type { OpenPr } from '@gtr/shared';
 import { api, type ReefSummary } from '../lib/api';
 import { compactNumber } from '../lib/format';
+import { AGENT_LABEL } from '../lib/reefAgents';
 import { claudeQuota } from '../lib/reefQuota';
 import { weatherFor } from '../lib/tankEnv';
 import { uiEvent } from '../lib/telemetry';
@@ -23,7 +24,7 @@ export function ReefWidget() {
     <Link
       to="/"
       search={fresh ? { agent: 'all', release: 1 } : { agent: 'all' }}
-      title={`${fresh ? `${fresh} waiting (fish, visitors, rewards) — click to release them. ` : ''}The Reef — Claude Code + Codex usage. Ring: Claude 5-hour limit only.`}
+      title={`${fresh ? `${fresh} waiting (fish, visitors, rewards) — click to release them. ` : ''}The Reef — Claude Code, Codex and OpenCode usage. Ring: Claude 5-hour limit only.`}
       className="relative flex items-center gap-2 rounded-full border border-zinc-200 py-0.5 pl-1 pr-2.5 hover:border-cyan-600 dark:border-zinc-800 dark:hover:border-cyan-500"
     >
       {fresh > 0 && (
@@ -39,7 +40,7 @@ export function ReefWidget() {
           species={s.rewards.lastCatch.species}
           shiny={s.rewards.lastCatch.shiny === 1}
           className="h-6 w-11 [&>svg]:h-full [&>svg]:w-full"
-          title={`${s.rewards.lastCatch.shiny ? '✨ ' : ''}${s.rewards.lastCatch.name}${s.rewards.lastCatch.agent ? ` · ${s.rewards.lastCatch.agent === 'codex' ? 'Codex' : 'Claude'}` : ''}`}
+          title={`${s.rewards.lastCatch.shiny ? '✨ ' : ''}${s.rewards.lastCatch.name}${s.rewards.lastCatch.agent ? ` · ${AGENT_LABEL[s.rewards.lastCatch.agent]}` : ''}`}
         />
       ) : (
         <span className="px-1">🎣</span>
