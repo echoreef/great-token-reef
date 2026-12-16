@@ -82,6 +82,6 @@ describe('emptyTankMessage', () => {
     expect(emptyTankMessage({ waiting: 0, activeLines: 1 })).toBe('🎣 Lines are in the water. A session lands its first fish at 2M tokens.');
   });
   it('tells a new install how to get a fish', () => {
-    expect(emptyTankMessage({ waiting: 0, activeLines: 0 })).toBe('🎣 No fish yet. Start a Claude Code or Codex session, and each one lands a fish at 2M tokens.');
+    expect(emptyTankMessage({ waiting: 0, activeLines: 0 })).toBe('🎣 No fish yet. Start a Claude Code, Codex or OpenCode session, and each one lands a fish at 2M tokens.');
   });
 });

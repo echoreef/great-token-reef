@@ -46,5 +46,31 @@ export interface CodexSessionRow {
   source: string;
 }
 
+export interface OpenCodeUsageRow {
+  requestId: string;
+  ts: number;
+  sessionId: string;
+  project: string;
+  model: string;
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+  reasoningOutput: number;
+  cost: number | null;
+  reportedCost: number | null;
+}
+
+export interface OpenCodeSessionRow {
+  sessionId: string;
+  nativeId: string;
+  parentSessionId: string | null;
+  project: string;
+  ts: number;
+  label: string;
+  modelProvider: string | null;
+  source: string;
+}
+
 export type { CodexLimitWindow } from '@gtr/shared';
 export type { CodexLimits as CodexLimitSnapshot } from '@gtr/shared';

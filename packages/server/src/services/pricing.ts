@@ -90,3 +90,83 @@ export function estimateCodexCost(model: string, usage: {
   if (writes > 0 || (rates.longContext && usage.input + usage.cacheRead > 272_000)) return null;
   return (usage.input * rates.input + usage.cacheRead * rates.cached + usage.output * rates.output) / 1_000_000;
 }
+
+// Gemini Developer API standard paid rates, USD per million tokens
+// (https://ai.google.dev/gemini-api/docs/pricing, checked 2026-12-16).
+// Output prices include thinking/reasoning tokens.
+interface GeminiRate {
+  input: number;
+  cached: number;
+  output: number;
+  longPrompt?: { promptTokens: number; input: number; cached: number; output: number };
+}
+
+const GEMINI_PRICING: Record<string, GeminiRate> = {
+  'gemini-4-carbon': { input: 4, cached: 0.2, output: 20 },
+  'gemini-4-neon': { input: 3, cached: 0.15, output: 15 },
+  'gemini-4-hydrogen': { input: 1.5, cached: 0.075, output: 7.5 },
+  'gemini-3.8-flash': { input: 0.75, cached: 0.075, output: 3.75 },
+  'gemini-3.6-flash': { input: 0.75, cached: 0.075, output: 3.75 },
+  'gemini-3.5-flash-lite': { input: 0.3, cached: 0.03, output: 2.5 },
+  'gemini-3.1-pro-preview': {
+    input: 2, cached: 0.2, output: 12,
+    longPrompt: { promptTokens: 200_000, input: 4, cached: 0.4, output: 18 },
+  },
+  'gemini-3.1-pro-preview-customtools': {
+    input: 2, cached: 0.2, output: 12,
+    longPrompt: { promptTokens: 200_000, input: 4, cached: 0.4, output: 18 },
+  },
+  'gemini-3-flash-preview': { input: 0.5, cached: 0.05, output: 3 },
+};
+
+/** Normalize gateway/provider-prefixed model IDs (e.g. google/models/gemini-4-neon, us.anthropic.claude-sonnet-5-5). */
+export function normalizeModelId(model: string): string {
+  const leaf = model.trim().split('/').at(-1) ?? '';
+  return leaf
+    .replace(/^(?:(?:us|eu|ap|global)\.)?(?:anthropic|openai|google|meta)\./, '')
+    .replace(/(?:-v\d+)?:\d+$/, '');
+}
+
+/** output already includes reasoning/thinking tokens. */
+export function estimateGeminiCost(model: string, usage: {
+  input: number; cacheRead: number; output: number; cacheWrite?: number;
+}): number | null {
+  const base = Object.hasOwn(GEMINI_PRICING, model) ? GEMINI_PRICING[model] : undefined;
+  const writes = usage.cacheWrite ?? 0;
+  if (!base || [usage.input, usage.cacheRead, usage.output, writes].some((n) => !Number.isSafeInteger(n) || n < 0)) return null;
+  if (writes > 0) return null;
+  const prompt = usage.input + usage.cacheRead;
+  const rates = base.longPrompt && prompt > base.longPrompt.promptTokens ? base.longPrompt : base;
+  return (usage.input * rates.input + usage.cacheRead * rates.cached + usage.output * rates.output) / 1_000_000;
+}
+
+/**
+ * Trust OpenCode's reported cost when > 0; otherwise normalize the model ID and
+ * fall back to our Claude, OpenAI, and Gemini price tables.
+ */
+export function estimateOpenCodeCost(model: string, usage: {
+  input: number; output: number; cacheRead: number; cacheWrite: number; reportedCost?: number | null;
+}): { cost: number | null; reportedCost: number | null } {
+  if (typeof usage.reportedCost === 'number' && Number.isFinite(usage.reportedCost) && usage.reportedCost > 0) {
+    return { cost: usage.reportedCost, reportedCost: usage.reportedCost };
+  }
+  const normalized = normalizeModelId(model);
+  if (!normalized) return { cost: null, reportedCost: null };
+  const claude = estimateCcCost(normalized, {
+    input: usage.input, output: usage.output, cacheRead: usage.cacheRead, cacheW5m: usage.cacheWrite, cacheW1h: 0,
+  });
+  if (claude !== null) return { cost: claude, reportedCost: null };
+  const codex = estimateCodexCost(normalized, {
+    input: usage.input, cacheRead: usage.cacheRead, output: usage.output, cacheWriteInput: usage.cacheWrite,
+  });
+  if (codex !== null) return { cost: codex, reportedCost: null };
+  const gemini = estimateGeminiCost(normalized, {
+    input: usage.input, cacheRead: usage.cacheRead, output: usage.output, cacheWrite: usage.cacheWrite,
+  });
+  return { cost: gemini, reportedCost: null };
+}
+
+/** Changes whenever any table used to price OpenCode usage changes. */
+export const OPENCODE_RATES_FINGERPRINT = createHash('sha1')
+  .update(JSON.stringify({ CLAUDE_RATES, CODEX_PRICING, GEMINI_PRICING }))
+  .digest('hex');

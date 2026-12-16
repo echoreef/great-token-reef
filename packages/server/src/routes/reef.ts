@@ -7,6 +7,7 @@ import { z } from 'zod';
 import type { AppEnv } from '../app.ts';
 import { reefClaude } from './reefClaude.ts';
 import { reefCodex } from './reefCodex.ts';
+import { reefOpenCode } from './reefOpenCode.ts';
 import { reefExpeditions } from './reefExpeditions.ts';
 import { refreshOfficialLimits } from '../services/reefLimits.ts';
 import { reefCatchesByDate, reefCollection } from '../services/reefCollection.ts';
@@ -31,13 +32,14 @@ const limitParam = (raw: string | undefined) => {
 
 const agentParam = (raw: string | undefined) => {
   const parsed = ReefAgentFilter.safeParse(raw ?? 'claude');
-  if (!parsed.success) throw new HTTPException(400, { message: 'agent must be all, claude, or codex' });
+  if (!parsed.success) throw new HTTPException(400, { message: 'agent must be all, claude, codex, or opencode' });
   return parsed.data;
 };
 
 export const reef = new Hono<AppEnv>()
   .route('/claude', reefClaude)
   .route('/codex', reefCodex)
+  .route('/opencode', reefOpenCode)
   .route('/expeditions', reefExpeditions)
   .get('/summary', (c) => c.json(reefSummary(c.get('db'), agentParam(c.req.query('agent')))))
   .get('/trend', (c) => c.json(reefTrend(c.get('db'), daysParam(c.req.query('days'), 30), agentParam(c.req.query('agent')))))
@@ -99,13 +101,15 @@ export const reef = new Hono<AppEnv>()
   .post('/scan', (c) => {
     const scanner = c.get('reefScanner');
     const codex = c.get('codexScanner');
-    if (!scanner && !codex) return c.json({ error: 'scanner not running' }, 503);
+    const opencode = c.get('openCodeScanner');
+    if (!scanner && !codex && !opencode) return c.json({ error: 'scanner not running' }, 503);
     const claudeResult = scanner?.scan() ?? { files: 0, messages: 0, catches: 0 };
     const codexResult = codex?.scan() ?? { files: 0, messages: 0, catches: 0 };
+    const opencodeResult = opencode?.scan() ?? { files: 0, messages: 0, catches: 0 };
     const result: ReefScanResult = {
-      files: claudeResult.files + codexResult.files,
-      messages: claudeResult.messages + codexResult.messages,
-      catches: claudeResult.catches + codexResult.catches,
+      files: claudeResult.files + codexResult.files + opencodeResult.files,
+      messages: claudeResult.messages + codexResult.messages + opencodeResult.messages,
+      catches: claudeResult.catches + codexResult.catches + opencodeResult.catches,
     };
     return c.json(result);
   })

@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ReefSummary } from '../../lib/api';
 import { formatDate, timeAgo } from '../../lib/format';
+import { trackedSubtitle, type VisibleAgents } from '../../lib/reefAgents';
 import { uiEvent } from '../../lib/telemetry';
 
 const TRACKED = {
   claude: { label: 'Claude Code', queryFn: api.reef.claudeStatus },
   codex: { label: 'Codex', queryFn: api.reef.codexStatus },
+  opencode: { label: 'OpenCode', queryFn: api.reef.opencodeStatus },
 } as const;
 
 export function AgentTracking({ agent }: { agent: keyof typeof TRACKED }) {
@@ -42,7 +44,7 @@ export function AgentTracking({ agent }: { agent: keyof typeof TRACKED }) {
   );
 }
 
-export function Header({ summary, codexShown }: { summary?: ReefSummary; codexShown: boolean }) {
+export function Header({ summary, visible }: { summary?: ReefSummary; visible: VisibleAgents }) {
   const qc = useQueryClient();
   const scan = useMutation({
     mutationFn: api.reef.scan,
@@ -69,7 +71,7 @@ export function Header({ summary, codexShown }: { summary?: ReefSummary; codexSh
         </span>
       )}
       <span className="text-xs text-zinc-400">
-        {codexShown ? 'Claude Code + Codex usage' : 'Claude Code usage'} · API-equivalent cost
+        {trackedSubtitle(visible)} · API-equivalent cost
         {summary?.lifetime.since ? ` · since ${formatDate(summary.lifetime.since)}` : ''}
       </span>
       <span className="ml-auto flex items-center gap-2">

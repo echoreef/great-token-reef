@@ -42,6 +42,21 @@ export function getCodexRewardEpoch(db: Db): number {
   return readCodexRewardEpoch(db);
 }
 
+const OPENCODE_EPOCH_KEY = 'opencodeRewardEpoch';
+
+// Reads must never activate rewards: scanner startup owns activation.
+export function readOpenCodeRewardEpoch(db: Db): number {
+  const raw = getSetting(db, OPENCODE_EPOCH_KEY);
+  return raw ? Number(raw) : Number.MAX_SAFE_INTEGER;
+}
+
+export function getOpenCodeRewardEpoch(db: Db): number {
+  const now = Math.floor(Date.now() / 1000);
+  db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)')
+    .run(OPENCODE_EPOCH_KEY, String(now));
+  return readOpenCodeRewardEpoch(db);
+}
+
 /** Test hook (also handy for a deliberate re-grant): move the epoch. */
 export function setReefEpoch(db: Db, ts: number): void {
   setSetting(db, EPOCH_KEY, String(ts));

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import type { ReefCatch } from '../lib/api';
+import { AGENT_LABEL } from '../lib/reefAgents';
 import { BACKDROP_META, DECOR_META, setRewardOf } from '../lib/tankDecor';
 import { bannerGlow, queueLabel, type ReleaseStep } from '../lib/tankRelease';
 import { chestWidth } from '../lib/tankVisitors';
@@ -220,7 +221,7 @@ function Banner({ banner: { step }, fullscreen }: { banner: ReleaseBanner; fulls
     c.size > 0 ? { text: `${c.size}cm`, cls: muted } : null,
     { text: c.rarity.toUpperCase(), cls: RARITY_TEXT[c.rarity] },
     c.project ? { text: c.project.split('/').pop() || c.project, cls: muted } : null,
-    c.agent ? { text: c.agent === 'codex' ? 'Codex' : 'Claude', cls: muted } : null,
+    c.agent ? { text: AGENT_LABEL[c.agent], cls: muted } : null,
   ].filter((p) => p !== null);
   return (
     <div className={`reef-banner flex max-w-full items-center gap-3 rounded-2xl bg-black/55 py-2 pl-3 pr-4 text-white shadow-xl ring-1 backdrop-blur-md ${glow}`}>

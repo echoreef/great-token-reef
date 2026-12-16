@@ -9,7 +9,7 @@ import { reefCollection } from './reefCollection.ts';
 import { releaseReef } from './reefRelease.ts';
 import { setReefEpoch } from './reefState.ts';
 import { reefSummary } from './reefStats.ts';
-import { storeCodexBatch } from './usageStore.ts';
+import { storeCodexBatch, storeOpenCodeBatch } from './usageStore.ts';
 import { ClaudeUsageScanner } from './claudeUsageScanner.ts';
 import { setSetting } from './settings.ts';
 import { awardLegendaries, ladderTokens } from './legendaryAwards.ts';
@@ -45,6 +45,13 @@ const codexUsage = (db: Db, id: string, tokens: number, ts: number) => {
   storeCodexBatch(db, [{
     requestId: `codex:${id}`, ts, sessionId: `codex:${id}`, project: '/p', model: 'gpt-test',
     input: tokens, output: 0, cacheRead: 0, reasoningOutput: 0, cacheWriteInput: 0, cost: null,
+  }], [], () => {});
+};
+const openCodeUsage = (db: Db, id: string, tokens: number, ts: number) => {
+  db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('opencodeRewardEpoch', ?)").run(String(EPOCH));
+  storeOpenCodeBatch(db, [{
+    requestId: `opencode:${id}`, ts, sessionId: `opencode:${id}`, project: '/p', model: 'google/models/gemini-4-neon',
+    input: tokens, output: 0, cacheRead: 0, cacheWrite: 0, reasoningOutput: 0, cost: null, reportedCost: null,
   }], [], () => {});
 };
 const legendaries = (db: Db) =>
@@ -95,6 +102,20 @@ describe('legendary ladder', () => {
     const batch = (id: string, ts: number) => storeCodexBatch(db, [{
       requestId: `codex:${id}`, ts, sessionId: `codex:${id}`, project: '/p', model: 'gpt-test',
       input: 150_000_000, output: 0, cacheRead: 0, reasoningOutput: 0, cacheWriteInput: 0, cost: null,
+    }], [], () => {});
+    batch('history', NOW - 3600);
+    expect(legendaries(db)).toHaveLength(0);
+    expect(ladderTokens(db)).toBe(0);
+    batch('live', NOW - 60);
+    expect(legendaries(db)).toMatchObject([{ name: 'Tiger Shark' }]);
+  });
+
+  it('ignores OpenCode tokens from before the OpenCode reward epoch', () => {
+    const db = freshDb();
+    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('opencodeRewardEpoch', ?)").run(String(NOW - 1800));
+    const batch = (id: string, ts: number) => storeOpenCodeBatch(db, [{
+      requestId: `opencode:${id}`, ts, sessionId: `opencode:${id}`, project: '/p', model: 'google/models/gemini-4-neon',
+      input: 150_000_000, output: 0, cacheRead: 0, cacheWrite: 0, reasoningOutput: 0, cost: null, reportedCost: null,
     }], [], () => {});
     batch('history', NOW - 3600);
     expect(legendaries(db)).toHaveLength(0);
@@ -167,11 +188,13 @@ describe('legendary ladder', () => {
 });
 
 describe('catch log prefix', () => {
-  it('logs Codex catches with [codex] and Claude catches with [reef]', () => {
+  it('logs Codex catches with [codex], OpenCode catches with [opencode], and Claude catches with [reef]', () => {
     const db = freshDb();
     const log = vi.mocked(console.log);
     codexUsage(db, 'cx', 2_000_000, NOW - 600);
     expect(log.mock.calls.some((c) => String(c[0]).startsWith('[codex] 🎣 caught'))).toBe(true);
+    openCodeUsage(db, 'oc', 2_000_000, NOW - 600);
+    expect(log.mock.calls.some((c) => String(c[0]).startsWith('[opencode] 🎣 caught'))).toBe(true);
     claudeUsage(db, 'cl', 2_000_000, NOW - 600);
     expect(log.mock.calls.some((c) => String(c[0]).startsWith('[reef] 🎣 caught'))).toBe(true);
   });

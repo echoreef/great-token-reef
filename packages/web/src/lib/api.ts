@@ -9,7 +9,7 @@ import type {
 // the same schemas the server's responses are typed and tested against.
 
 export type {
-  CodexLimits, CodexLimitWindow, OfficialLimits, OfficialWindow, ReefCatch, ReefCatchesByDate, ReefCollection,
+  CodexLimits, CodexLimitWindow, OfficialLimits, OfficialWindow, ReefAgent, ReefCatch, ReefCatchesByDate, ReefCollection,
   ReefAgentFilter, ReefBudgets, ReefEvent, ReefEventKind, ReefLegendaryRow, ReefModelRow, ReefPending, ReefProjectRow,
   ReefRewards, ReefSessionRow, ReefSpeciesRow, ReefSummary, ReefTrendRow,
 } from '@gtr/shared';
@@ -38,7 +38,7 @@ async function send<T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string
   return res.json() as Promise<T>;
 }
 
-// --- The Reef (Claude Code and Codex usage companion) --------------------------------
+// --- The Reef (Claude Code, Codex and OpenCode usage companion) ----------------------
 
 export type ReefFishPicks = FishPicks;
 
@@ -47,6 +47,7 @@ export const api = {
   reef: {
     claudeStatus: () => get<ScannerStatus>('/api/reef/claude/status'),
     codexStatus: () => get<ScannerStatus>('/api/reef/codex/status'),
+    opencodeStatus: () => get<ScannerStatus>('/api/reef/opencode/status'),
     summary: (agent: ReefAgentFilter = 'claude') => get<ReefSummary>('/api/reef/summary', { agent }),
     trend: (days = 30, agent: ReefAgentFilter = 'claude') => get<ReefTrendRow[]>('/api/reef/trend', { days, agent }),
     models: (days = 30, agent: ReefAgentFilter = 'claude') => get<ReefModelRow[]>('/api/reef/models', { days, agent }),
