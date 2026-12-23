@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { compactNumber, timeAgo } from '../lib/format';
+import { AGENT_LABEL } from '../lib/reefAgents';
 import type { LineSpec } from '../lib/tankLines';
 import type { Bounds } from '../lib/tankSim';
 import { uiEvent } from '../lib/telemetry';
@@ -9,6 +10,7 @@ import { uiEvent } from '../lib/telemetry';
 const BOBBER: Record<LineSpec['agent'], { top: string; bottom: string }> = {
   claude: { top: '#ff4d2e', bottom: '#fff4ec' },
   codex: { top: '#f4fff8', bottom: '#22c55e' },
+  opencode: { top: '#3b82f6', bottom: '#eff6ff' },
 };
 
 /** Fullscreen label pills sit this far below the waterline: bobber radius plus room for the catch dip (10px scaled). */
@@ -117,7 +119,7 @@ export function TankLines({ lines, bounds, surfaceY, floorY, fullscreen, jerking
         >
           <div className="font-semibold">{hoveredLine.label || '(untitled)'}</div>
           <div className="truncate text-white/70" title={hoveredLine.project}>
-            {hoveredLine.agent === 'codex' ? 'Codex' : 'Claude'} · {hoveredLine.project.split('/').pop() || hoveredLine.project}
+            {AGENT_LABEL[hoveredLine.agent]} · {hoveredLine.project.split('/').pop() || hoveredLine.project}
           </div>
           <div className="text-white/70">
             {compactNumber(hoveredLine.tokens)} tok · {Math.round(hoveredLine.pct * 100)}% to 🎣 · active {timeAgo(hoveredLine.endedAt)}

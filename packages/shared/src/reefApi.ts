@@ -9,11 +9,11 @@ import { DepthValue } from './expeditions.ts';
 
 const int = z.number().int();
 
-export const ReefAgent = z.enum(['claude', 'codex']);
+export const ReefAgent = z.enum(['claude', 'codex', 'opencode']);
 export type ReefAgent = z.infer<typeof ReefAgent>;
 
 /** The `agent` query filter on usage endpoints. */
-export const ReefAgentFilter = z.enum(['all', 'claude', 'codex']);
+export const ReefAgentFilter = z.enum(['all', 'claude', 'codex', 'opencode']);
 export type ReefAgentFilter = z.infer<typeof ReefAgentFilter>;
 
 export const ReefCatch = z.strictObject({

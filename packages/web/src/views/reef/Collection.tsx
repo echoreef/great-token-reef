@@ -4,6 +4,7 @@ import { useSearch } from '@tanstack/react-router';
 import { SPECIES_COUNT, LEGENDARY_DEFS, LEGENDARY_ID_BASE, RarityValue, speciesRarity } from '@gtr/shared';
 import { api, type ReefCollection } from '../../lib/api';
 import { compactNumber, formatDateTime } from '../../lib/format';
+import { AGENT_LABEL } from '../../lib/reefAgents';
 import { legendaryProgress, legendarySlot, previewLegendary } from '../../lib/legendaryRows';
 import { RARITY_PILL } from '../../lib/rarity';
 import { speciesSetOf, visibleRewards } from '../../lib/tankDecor';
@@ -172,7 +173,7 @@ export function Collection({ highlight, held, ladderTokens }: { highlight?: numb
                 {c.size}cm
               </div>
               <div className="mt-0.5 truncate text-[10px] text-zinc-400" title={c.project}>
-                {c.agent ? `${c.agent === 'codex' ? 'Codex' : 'Claude'} · ` : ''}Caught in {basename(c.project)}
+                {c.agent ? `${AGENT_LABEL[c.agent]} · ` : ''}Caught in {basename(c.project)}
               </div>
               <div className="text-[10px] text-zinc-400">{formatDateTime(c.caught_at)}</div>
             </div>

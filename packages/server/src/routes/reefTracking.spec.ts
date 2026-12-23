@@ -4,6 +4,7 @@ import type { AppEnv } from '../app.ts';
 import type { Db } from '../store/db.ts';
 import type { ClaudeUsageScanner } from '../services/claudeUsageScanner.ts';
 import type { CodexUsageScanner } from '../services/codexUsageScanner.ts';
+import type { OpenCodeUsageScanner } from '../services/openCodeUsageScanner.ts';
 import { reef } from './reef.ts';
 import { releaseReef } from '../services/reefRelease.ts';
 import { reefModels, reefProjects, reefSessions, reefSummary, reefTrend } from '../services/reefStats.ts';
@@ -32,16 +33,25 @@ vi.mock('./reefCodex.ts', async () => {
   const { Hono: Router } = await import('hono');
   return { reefCodex: new Router() };
 });
+vi.mock('./reefOpenCode.ts', async () => {
+  const { Hono: Router } = await import('hono');
+  return { reefOpenCode: new Router() };
+});
 
 const db = {} as Db;
 type ScanResult = { files: number; messages: number; catches: number };
 const scanner = (result: ScanResult) => ({ scan: vi.fn(() => result) });
-function app(claude?: ReturnType<typeof scanner>, codex?: ReturnType<typeof scanner>) {
+function app(
+  claude?: ReturnType<typeof scanner>,
+  codex?: ReturnType<typeof scanner>,
+  opencode?: ReturnType<typeof scanner>,
+) {
   const routes = new Hono<AppEnv>();
   routes.use('*', async (c, next) => {
     c.set('db', db);
     if (claude) c.set('reefScanner', claude as unknown as ClaudeUsageScanner);
     if (codex) c.set('codexScanner', codex as unknown as CodexUsageScanner);
+    if (opencode) c.set('openCodeScanner', opencode as unknown as OpenCodeUsageScanner);
     await next();
   });
   return routes.route('/reef', reef);
@@ -62,8 +72,8 @@ describe('Reef agent route adapters', () => {
     expect(service).toHaveBeenCalledExactlyOnceWith(db, ...args, 'claude');
   });
 
-  it.each(endpoints)('propagates all and Codex selection to %s', async (path, service, args) => {
-    for (const agent of ['all', 'codex'] as const) {
+  it.each(endpoints)('propagates all, Codex, and OpenCode selection to %s', async (path, service, args) => {
+    for (const agent of ['all', 'codex', 'opencode'] as const) {
       vi.mocked(service).mockClear();
       const response = await app().request(`/reef/${path}?agent=${agent}`);
       expect(response.status).toBe(200);
@@ -74,7 +84,7 @@ describe('Reef agent route adapters', () => {
   it.each(endpoints)('rejects invalid agent before calling %s', async (path, service) => {
     const response = await app().request(`/reef/${path}?agent=bogus`);
     expect(response.status).toBe(400);
-    expect(await response.text()).toBe('agent must be all, claude, or codex');
+    expect(await response.text()).toBe('agent must be all, claude, codex, or opencode');
     expect(service).not.toHaveBeenCalled();
   });
 
@@ -96,14 +106,23 @@ describe('Reef agent route adapters', () => {
     expect(reefSessions).not.toHaveBeenCalled();
   });
 
-  it('sums both scanner results into the existing scan response shape', async () => {
+  it('sums all scanner results into the existing scan response shape', async () => {
     const claude = scanner({ files: 1, messages: 2, catches: 3 });
     const codex = scanner({ files: 4, messages: 5, catches: 6 });
-    const response = await app(claude, codex).request('/reef/scan', { method: 'POST' });
+    const opencode = scanner({ files: 1, messages: 3, catches: 2 });
+    const response = await app(claude, codex, opencode).request('/reef/scan', { method: 'POST' });
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ files: 5, messages: 7, catches: 9 });
+    expect(await response.json()).toEqual({ files: 6, messages: 10, catches: 11 });
     expect(claude.scan).toHaveBeenCalledOnce();
     expect(codex.scan).toHaveBeenCalledOnce();
+    expect(opencode.scan).toHaveBeenCalledOnce();
+  });
+
+  it('supports OpenCode-only scanning', async () => {
+    const result = { files: 1, messages: 3, catches: 2 };
+    const response = await app(undefined, undefined, scanner(result)).request('/reef/scan', { method: 'POST' });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(result);
   });
 
   it('retains Claude-only scanning', async () => {

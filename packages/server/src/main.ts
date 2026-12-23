@@ -7,6 +7,7 @@ import { MIGRATIONS } from './store/migrations.ts';
 import { Bus } from './services/bus.ts';
 import { ClaudeUsageScanner } from './services/claudeUsageScanner.ts';
 import { CodexUsageScanner } from './services/codexUsageScanner.ts';
+import { OpenCodeUsageScanner } from './services/openCodeUsageScanner.ts';
 import { keychainDelete, keychainGet, keychainSet } from './services/keychain.ts';
 import { cachedClaudeLoginDetected } from './services/reefLimits.ts';
 import type { ConnectDeps } from './services/connect.ts';
@@ -25,6 +26,7 @@ if (applied.length > 0) console.log(`[db] applied migrations: ${applied.join(', 
 const bus = new Bus();
 const reefScanner = new ClaudeUsageScanner({ db, bus, dir: config.ccProjectsDir });
 const codexScanner = new CodexUsageScanner({ db, bus, roots: [config.codexSessionsDir] });
+const openCodeScanner = new OpenCodeUsageScanner({ db, bus, dbPath: config.opencodeDbPath });
 const githubClient = () => makeGithubClient(db, keychainGet);
 const jiraClient = () => makeJiraClient(db, keychainGet);
 
@@ -40,7 +42,7 @@ const connect: ConnectDeps = {
     bus.emit('reef');
   },
 };
-const app = createApp({ db, bus, reefScanner, codexScanner, connect });
+const app = createApp({ db, bus, reefScanner, codexScanner, openCodeScanner, connect });
 
 await startServer({
   app,
@@ -53,6 +55,7 @@ await startServer({
 // Scans start only once the port is bound: the first pass reads all history.
 reefScanner.start(60_000);
 codexScanner.start(60_000);
+openCodeScanner.start(60_000);
 visitorSyncer.start(5 * 60_000);
 
 const url = `http://${config.host}:${config.port}`;

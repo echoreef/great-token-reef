@@ -6,15 +6,15 @@ import {
 } from '@gtr/shared';
 import type { Db } from '../store/db.ts';
 import { getReleasedEventId } from './reefEvents.ts';
-import { TOK } from './reefRows.ts';
-import { getReleasedCatchId, readCodexRewardEpoch } from './reefState.ts';
+import { TOK, rewardEligible } from './reefRows.ts';
+import { getReleasedCatchId, readCodexRewardEpoch, readOpenCodeRewardEpoch } from './reefState.ts';
 
 // Expeditions: trips are stored, progress is never. A trip fills from counted usage since it started.
 
 export type ExpeditionResult<T> = { ok: true; value: T } | { ok: false; status: 400 | 409; error: string };
 
-/** The same usage that earns fish: all Claude, and Codex from its reward epoch. */
-const COUNTED = `(agent = 'claude' OR ts >= ?)`;
+/** The same usage that earns fish: all Claude, and Codex/OpenCode from their reward epochs. */
+const COUNTED = rewardEligible();
 /** how far back to look for active days */
 const LOOKBACK = 365 * 86400;
 
@@ -40,13 +40,13 @@ export function activeDayTotals(db: Db, now: number): number[] {
     `SELECT date(ts, 'unixepoch', 'localtime') AS day, SUM(${TOK}) AS tokens FROM cc_usage
      WHERE ts >= ? AND ${COUNTED} AND date(ts, 'unixepoch', 'localtime') < date(?, 'unixepoch', 'localtime')
      GROUP BY day HAVING tokens > 0 ORDER BY day DESC LIMIT ?`,
-  ).all(now - LOOKBACK, readCodexRewardEpoch(db), now, TYPICAL_WINDOW) as { tokens: number }[];
+  ).all(now - LOOKBACK, readCodexRewardEpoch(db), readOpenCodeRewardEpoch(db), now, TYPICAL_WINDOW) as { tokens: number }[];
   return rows.map((r) => r.tokens);
 }
 
 function tokensSince(db: Db, since: number): number {
   const row = db.prepare(`SELECT COALESCE(SUM(${TOK}), 0) AS tokens FROM cc_usage WHERE ts >= ? AND ${COUNTED}`)
-    .get(since, readCodexRewardEpoch(db)) as { tokens: number };
+    .get(since, readCodexRewardEpoch(db), readOpenCodeRewardEpoch(db)) as { tokens: number };
   return row.tokens;
 }
 

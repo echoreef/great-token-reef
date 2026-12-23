@@ -17,7 +17,7 @@ const never = () => () => 0.99;
 
 type TestDb = ReturnType<typeof fixtureDb>;
 let usageId = 0;
-const addUsage = (db: TestDb, ts: number, tokens: number, agent: 'claude' | 'codex' = 'claude') =>
+const addUsage = (db: TestDb, ts: number, tokens: number, agent: 'claude' | 'codex' | 'opencode' = 'claude') =>
   db.prepare(
     `INSERT INTO cc_usage (request_id, ts, session_id, project, model, output_tokens, agent)
      VALUES (?, ?, 's', '/p', 'claude-fable-5', ?, ?)`,
@@ -47,11 +47,14 @@ describe('active days', () => {
     addUsage(db, NOW - 2 * DAY, 70 * M, 'codex');
     expect(activeDayTotals(db, NOW)).toEqual([30 * M, 15 * M]);
   });
-  it('counts Codex from its reward epoch', () => {
+  it('counts Codex and OpenCode from their reward epochs', () => {
     const db = fixtureDb();
     setSetting(db, 'codexRewardEpoch', String(NOW - 10 * DAY));
+    setSetting(db, 'opencodeRewardEpoch', String(NOW - 5 * DAY));
     addUsage(db, NOW - 2 * DAY, 70 * M, 'codex');
-    expect(activeDayTotals(db, NOW)).toEqual([70 * M]);
+    addUsage(db, NOW - 6 * DAY, 90 * M, 'opencode');
+    addUsage(db, NOW - 1 * DAY, 40 * M, 'opencode');
+    expect(activeDayTotals(db, NOW)).toEqual([40 * M, 70 * M]);
   });
 });
 
@@ -85,9 +88,10 @@ describe('starting a trip', () => {
 });
 
 describe('trip progress', () => {
-  it('counts every token kind fish count, from the start, and Codex only from its reward start', () => {
+  it('counts every token kind fish count, from the start, and Codex/OpenCode only from their reward starts', () => {
     const db = tank();
     setSetting(db, 'codexRewardEpoch', String(NOW + 100));
+    setSetting(db, 'opencodeRewardEpoch', String(NOW + 150));
     startExpedition(db, { depth: 'shallows', party: [COMMON, RARE, EPIC] }, NOW);
     const add = db.prepare(
       `INSERT INTO cc_usage (request_id, ts, session_id, project, model, agent,
@@ -98,7 +102,9 @@ describe('trip progress', () => {
     add.run('claude', NOW + 10, 'claude');
     add.run('codex-early', NOW + 50, 'codex');
     add.run('codex-late', NOW + 200, 'codex');
-    expect(expeditionState(db, NOW + 300).trip?.progressTokens).toBe(30);
+    add.run('opencode-early', NOW + 120, 'opencode');
+    add.run('opencode-late', NOW + 220, 'opencode');
+    expect(expeditionState(db, NOW + 300).trip?.progressTokens).toBe(45);
   });
 });
 

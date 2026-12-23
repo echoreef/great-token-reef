@@ -1,7 +1,7 @@
 import { LEGENDARY_DEFS, LEGENDARY_ID_BASE, legendaryAwards } from '@gtr/shared';
 import type { Db } from '../store/db.ts';
-import { TOK } from './reefRows.ts';
-import { getReefEpoch, readCodexRewardEpoch } from './reefState.ts';
+import { TOK, rewardEligible } from './reefRows.ts';
+import { getReefEpoch, readCodexRewardEpoch, readOpenCodeRewardEpoch } from './reefState.ts';
 import { getSetting } from './settings.ts';
 
 function ladderOffset(db: Db): number {
@@ -9,10 +9,10 @@ function ladderOffset(db: Db): number {
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
-/** Claude tokens since the reef epoch, Codex tokens since the later Codex reward epoch, plus the starting offset. */
+/** Claude tokens since the reef epoch, Codex/OpenCode tokens since their reward epochs, plus the starting offset. */
 export function ladderTokens(db: Db): number {
-  const row = db.prepare(`SELECT COALESCE(SUM(${TOK}), 0) AS tokens FROM cc_usage WHERE ts >= ? AND (agent = 'claude' OR ts >= ?)`)
-    .get(getReefEpoch(db), readCodexRewardEpoch(db)) as { tokens: number };
+  const row = db.prepare(`SELECT COALESCE(SUM(${TOK}), 0) AS tokens FROM cc_usage WHERE ts >= ? AND ${rewardEligible()}`)
+    .get(getReefEpoch(db), readCodexRewardEpoch(db), readOpenCodeRewardEpoch(db)) as { tokens: number };
   return row.tokens + ladderOffset(db);
 }
 
@@ -22,8 +22,8 @@ export function awardLegendaries(db: Db): number {
   const offset = ladderOffset(db);
   const buckets = db.prepare(
     `SELECT (ts / 300) * 300 AS bucket, SUM(${TOK}) AS tokens FROM cc_usage
-     WHERE ts >= ? AND (agent = 'claude' OR ts >= ?) GROUP BY bucket ORDER BY bucket`,
-  ).all(epoch, readCodexRewardEpoch(db)) as { bucket: number; tokens: number }[];
+     WHERE ts >= ? AND ${rewardEligible()} GROUP BY bucket ORDER BY bucket`,
+  ).all(epoch, readCodexRewardEpoch(db), readOpenCodeRewardEpoch(db)) as { bucket: number; tokens: number }[];
   const awards = legendaryAwards(offset + buckets.reduce((sum, b) => sum + b.tokens, 0));
   if (awards.length === 0) return 0;
 

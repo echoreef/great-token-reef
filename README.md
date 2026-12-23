@@ -1,9 +1,9 @@
 # The Great Token Reef
 
 The Great Token Reef is a local, Mac-only aquarium game built from your Claude
-Code and Codex token usage. It reads the session logs already on your machine,
-turns your usage into stats, and awards fish as you cross token milestones. It
-runs entirely on your own computer: nothing is uploaded anywhere.
+Code, Codex and OpenCode token usage. It reads the session logs already on your
+machine, turns your usage into stats, and awards fish as you cross token
+milestones. It runs entirely on your own computer: nothing is uploaded anywhere.
 
 ![The tank in fullscreen, with a fish for every token milestone and a fishing line for each live Claude session](screenshots/reef-fullscreen.png)
 
@@ -77,6 +77,9 @@ Replace `icon.png` in the repo root, then run `pnpm icons`.
 - `GTR_CC_PROJECTS_DIR` changes where Claude Code logs are read from.
 - `GTR_CODEX_SESSIONS_DIR` changes where Codex logs are read from. Without it,
   the Reef reads `sessions` inside `$CODEX_HOME` if set, otherwise `~/.codex`.
+- `GTR_OPENCODE_DB` changes which OpenCode V2 SQLite database is read. Without
+  it, the Reef reads `opencode/opencode.db` inside `$XDG_DATA_HOME` if set,
+  otherwise `~/.local/share`.
 - `GTR_NO_OPEN=1` stops the browser from opening on start.
 
 ## Releases

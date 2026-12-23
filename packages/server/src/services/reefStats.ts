@@ -15,8 +15,8 @@ import type { Db } from '../store/db.ts';
 import { ladderTokens } from './legendaryAwards.ts';
 import { getOfficialLimits } from './reefLimits.ts';
 import { pendingCount } from './reefRelease.ts';
-import { TOK, WINDOW_5H, deriveCatch, type CatchColumns } from './reefRows.ts';
-import { getReefBudgets, readCodexRewardEpoch } from './reefState.ts';
+import { TOK, WINDOW_5H, deriveCatch, rewardEligible, type CatchColumns } from './reefRows.ts';
+import { getReefBudgets, readCodexRewardEpoch, readOpenCodeRewardEpoch } from './reefState.ts';
 import type { ReefAgentFilter } from './reefTypes.ts';
 
 // Usage and quota queries behind the Reef's read routes.
@@ -249,7 +249,7 @@ export function reefSessions(db: Db, days: number, limit = 20, agent: ReefAgentF
             s.native_id, s.parent_session_id, s.model_provider, s.source,
             MIN(u.ts) AS started_at, MAX(u.ts) AS ended_at,
             SUM(${TOK}) AS tokens,
-            SUM(CASE WHEN u.agent = 'claude' OR u.ts >= ? THEN ${TOK} ELSE 0 END) AS rewardTokens,
+            SUM(CASE WHEN ${rewardEligible('u.')} THEN ${TOK} ELSE 0 END) AS rewardTokens,
             ROUND(SUM(u.cost), 2) AS cost,
             SUM(CASE WHEN u.cost_known = 0 THEN 1 ELSE 0 END) AS unpricedEvents,
             (SELECT COUNT(*) FROM cc_catches c WHERE c.session_id = u.session_id) AS catches
@@ -257,5 +257,5 @@ export function reefSessions(db: Db, days: number, limit = 20, agent: ReefAgentF
      LEFT JOIN cc_sessions s ON s.session_id = u.session_id
      WHERE u.ts > unixepoch() - ? * 86400 AND (? = 'all' OR u.agent = ?)
      GROUP BY u.session_id ORDER BY ended_at DESC LIMIT ?`,
-  ).all(readCodexRewardEpoch(db), days, agent, agent, limit) as ReefSessionRow[];
+  ).all(readCodexRewardEpoch(db), readOpenCodeRewardEpoch(db), days, agent, agent, limit) as ReefSessionRow[];
 }
